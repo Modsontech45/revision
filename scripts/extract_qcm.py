@@ -390,7 +390,7 @@ def run():
     all_questions = []
     skipped_files = []
 
-    # ── Format 1: const QUIZ files (rglob QCM_*.html) ──
+    # ── Format 1: const QUIZ files (rglob QCM_*.html), sessions 1–5 only ──
     for ue_id, cfg in UES.items():
         folder = pathlib.Path(cfg["dossier"])
         if not folder.exists():
@@ -399,9 +399,16 @@ def run():
             text = f.read_text(encoding="utf-8", errors="replace")
             if "const QUIZ" not in text:
                 continue
-            # Derive lesson label from filename  QCM_UE_S01.html → "Séance 1"
+            # Derive session number; skip sessions > 5
             m = re.search(r"_S(\d+)", f.stem, re.IGNORECASE)
-            lecon = f"Séance {int(m.group(1)):02d}" if m else f.stem
+            if m:
+                session_num = int(m.group(1))
+                if session_num > 5:
+                    print(f"  -- skip S{session_num:02d}  {f.name}")
+                    continue
+                lecon = f"Séance {session_num:02d}"
+            else:
+                lecon = f.stem
             qs = extract_f1(str(f), ue_id, lecon)
             all_questions.extend(qs)
             if qs:
@@ -409,13 +416,19 @@ def run():
             else:
                 skipped_files.append(str(f))
 
-    # ── Format 2: CSEC340 Tous_modules (skip Module1 to avoid duplicates) ──
+    # ── Format 2: CSEC340 Tous_modules — modules 1–5 only ──
     f2_path = (pathlib.Path(UES["CSEC340"]["dossier"])
                / "Notes" / "QCM_CSEC340_Tous_modules.html")
     if f2_path.exists():
-        qs = extract_f2(str(f2_path), "CSEC340")
+        qs_all = extract_f2(str(f2_path), "CSEC340")
+        # Keep only modules whose title starts with "Module N" where N ≤ 5
+        def _module_num(lecon_str):
+            mm = re.search(r"Module\s+(\d+)", lecon_str, re.IGNORECASE)
+            return int(mm.group(1)) if mm else 99
+        qs = [q for q in qs_all if _module_num(q["lecon"]) <= 5]
+        skipped_mod = len(qs_all) - len(qs)
         all_questions.extend(qs)
-        print(f"  F2 +{len(qs):3}  {f2_path.name}")
+        print(f"  F2 +{len(qs):3}  {f2_path.name}  ({skipped_mod} modules 6-9 skipped)")
 
     # ── Format 3: CSC397 Semaines 1-5 ──
     f3_csc397 = (pathlib.Path(UES["CSC397"]["dossier"])
@@ -437,23 +450,24 @@ def run():
     f3_dsc = (pathlib.Path(UES["DSC423"]["dossier"])
               / "QCM_DSC423_Regression.html")
     if f3_dsc.exists():
+        # Only topics that fall within sessions 1–5; S7+ are excluded
         topic_map = {
-            "BASE": "S1 — Données, variables & statistiques",
-            "CORR": "S3 — Corrélation & multicolinéarité",
-            "REG":  "S4 — Régression & hypothèses MCO",
+            "BASE":  "S1 — Données, variables & statistiques",
+            "CORR":  "S3 — Corrélation & multicolinéarité",
+            "REG":   "S4 — Régression & hypothèses MCO",
             "VALID": "S4 — Construction & validation",
-            "METR": "S5 — Indicateurs d'évaluation",
-            "RES":  "S5 — Analyse des résidus",
-            "TEST": "S5 — Tests statistiques des résidus",
-            "ANOVA": "S7 — ANOVA",
-            "AIC":  "S8 — Comparaison AIC/BIC",
-            "ROB":  "S9 — Robustesse & observations influentes",
-            "PY":   "S10 — Python appliqué",
+            "METR":  "S5 — Indicateurs d'évaluation",
+            "RES":   "S5 — Analyse des résidus",
+            "TEST":  "S5 — Tests statistiques des résidus",
+            # ANOVA(S7), AIC(S8), ROB(S9), PY(S10) → excluded (beyond week 5)
         }
-        qs = extract_f3(str(f3_dsc), "DSC423", var_name="BANK",
-                        lecon_field="t", lecon_map=topic_map)
+        qs_all = extract_f3(str(f3_dsc), "DSC423", var_name="BANK",
+                            lecon_field="t", lecon_map=topic_map)
+        # Drop questions whose topic wasn't in topic_map (lecon = raw key like "ANOVA")
+        qs = [q for q in qs_all if not re.match(r"^(ANOVA|AIC|ROB|PY)$", q["lecon"])]
+        skipped_topics = len(qs_all) - len(qs)
         all_questions.extend(qs)
-        print(f"  F3 +{len(qs):3}  {f3_dsc.name}")
+        print(f"  F3 +{len(qs):3}  {f3_dsc.name}  ({skipped_topics} topics S7+ skipped)")
 
     # ── DOCX Format A: revision_CSC_381 ──
     docx_381 = (pathlib.Path(UES["CSC381"]["dossier"])
