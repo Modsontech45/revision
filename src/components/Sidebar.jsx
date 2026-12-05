@@ -68,6 +68,7 @@ export default function Sidebar() {
       <nav className="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-1">
         <NavItem to="/" icon={LayoutDashboard} label="Tableau de bord" end onClick={onClose} />
         <NavItem to="/quiz" icon={Trophy} label="Lancer un QCM" onClick={onClose} />
+        <NavItem to="/leaderboard" icon={Trophy} label="Classement" onClick={onClose} />
         <NavItem to="/revision" icon={BookOpen} label="Révision des erreurs" onClick={onClose} />
         <NavItem to="/admin" icon={Settings} label="Gestion QCM" onClick={onClose} />
 

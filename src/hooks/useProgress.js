@@ -1,4 +1,5 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { updateLeaderboard } from "../lib/firebase";
 
 const KEY = "mylearning_progress_v1";
 
@@ -28,7 +29,10 @@ function save(data) {
   }
 */
 
-export function useProgress() {
+export function useProgress(userId, userName) {
+  const userNameRef = useRef(userName);
+  useEffect(() => { userNameRef.current = userName; }, [userName]);
+
   const [progress, setProgress] = useState(() => {
     const p = load();
     return {
@@ -53,7 +57,15 @@ export function useProgress() {
       save({ sessions: next.sessions, favorites: [...next.favorites], wrongIds: [...next.wrongIds] });
       return next;
     });
-  }, []);
+
+    if (userId && userNameRef.current) {
+      updateLeaderboard(userId, userNameRef.current, {
+        ueCode: session.ue,
+        score: session.score,
+        total: session.total,
+      }).catch(() => {});
+    }
+  }, [userId]);
 
   const toggleFavorite = useCallback((qid) => {
     setProgress((prev) => {

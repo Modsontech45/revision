@@ -7,6 +7,8 @@ import UEPage from "./components/UEPage";
 import QuizPage from "./components/QuizPage";
 import RevisionPage from "./components/RevisionPage";
 import Admin from "./components/Admin";
+import Leaderboard from "./components/Leaderboard";
+import NameModal from "./components/NameModal";
 
 function Layout({ children }) {
   return (
@@ -22,6 +24,7 @@ function Layout({ children }) {
 export default function App() {
   return (
     <AppProvider>
+      <NameModal />
       <Layout>
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -29,6 +32,7 @@ export default function App() {
           <Route path="/quiz" element={<QuizPage />} />
           <Route path="/revision" element={<RevisionPage />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
         </Routes>
       </Layout>
     </AppProvider>
