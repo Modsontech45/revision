@@ -13,8 +13,16 @@ DOCX Format B  QCM_Module2_Corrige → "Réponse(s) : X"
 DOCX Format C  REVISION CSC 384   → no answer key (bonne_reponse = None → skipped)
 """
 
-import json, re, os, sys, pathlib
+import json, re, os, sys, pathlib, unicodedata
 from datetime import datetime
+
+def _slugify(text):
+    """'Séance 01' → 'seance_01', 'Module 3 — Menaces' → 'module_3_menaces'"""
+    text = unicodedata.normalize("NFD", str(text))
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")  # strip accents
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9]+", "_", text)
+    return text.strip("_")
 
 # ─── UE configuration ───────────────────────────────────────────────────────
 UES = {
@@ -176,8 +184,8 @@ def _extract_js_field_str(blob, key):
     return "".join(result).strip()
 
 def _extract_js_field_num(blob, key):
-    """Extract a numeric field value."""
-    m = re.search(rf'[,{{]\s*"{key}"\s*:\s*(\d+)', blob)
+    """Extract a numeric field value (quoted or unquoted key)."""
+    m = re.search(rf'[,{{]\s*"?{re.escape(key)}"?\s*:\s*(\d+)', blob)
     return int(m.group(1)) if m else 0
 
 def _extract_js_field_arr(blob, key):
@@ -493,9 +501,17 @@ def run():
         all_questions.extend(qs)
         print(f"  DC +{len(qs):3}  {docx_384.name}  [bonne_reponse=None — non vérifiées]")
 
-    # ── Deduplicate by question text ──
+    # ── Add lecon_id (slug) to every question ──
+    for q in all_questions:
+        q.setdefault("lecon_id", _slugify(q.get("lecon", "")))
+        q.setdefault("theme", "")
+        q.setdefault("type", "single")
+
+    # ── Deduplicate by question text; drop empty questions ──
     seen, unique = set(), []
     for q in all_questions:
+        if not q.get("question", "").strip():
+            continue
         key = q["question"].strip().lower()[:120]
         if key not in seen:
             seen.add(key)
