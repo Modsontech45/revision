@@ -33,8 +33,8 @@ export default function QuizSetup({ onStart }) {
   const [difficulte, setDifficulte] = useState("all");
   const [timer, setTimer] = useState(0);
 
-  // Filtered questions preview — exclude unverified (null answer)
-  let filtered = allQ.filter((q) => q.bonne_reponse !== null && q.bonne_reponse !== undefined);
+  // Filtered questions preview
+  let filtered = [...allQ];
   if (ueId !== "all") filtered = filtered.filter((q) => q.ue === ueId);
   if (leconId !== "all") filtered = filtered.filter((q) => q.lecon_id === leconId);
   if (difficulte !== "all") filtered = filtered.filter((q) => q.difficulte === difficulte);

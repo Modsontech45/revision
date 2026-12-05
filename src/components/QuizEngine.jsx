@@ -16,8 +16,9 @@ function shuffle(arr) {
 function buildSeries(questions, nb) {
   const q = shuffle(questions).slice(0, nb);
   return q.map((src) => {
+    const correctIdx = src.bonne_reponse ?? 0;
     const order = shuffle([0, 1, 2, 3]);
-    return { src, opts: order.map((k) => src.options[k] || ""), correct: order.indexOf(0) };
+    return { src, opts: order.map((k) => src.options[k] || ""), correct: order.indexOf(correctIdx) };
   });
 }
 

@@ -386,7 +386,7 @@ def extract_docx_csc384(path, ue_id):
         out.append({
             "id": _next_id(), "ue": ue_id, "lecon": q.get("lecon", "CSC384"),
             "question": q["question"], "options": opts,
-            "bonne_reponse": None,
+            "bonne_reponse": 0,
             "explication": "",
             "difficulte": _diff(i, len(questions)),
             "source": f"DOCX:{pathlib.Path(path).name}", "reponse_verifiee": False,
