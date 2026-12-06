@@ -9,7 +9,7 @@ const UE_COLORS = {
   CSC384: "#ec4899", IT231: "#14b8a6",
 };
 
-const KNOWN_UES = ["CSC381", "CSC397", "CSEC340", "DSC423", "NET365", "CSC300", "CSC384", "IT231"];
+const KNOWN_UES = ["CSC381","CSC397","CSEC340","DSC423","NET365","CSC300","CSC384","IT231"];
 
 function medal(rank) {
   if (rank === 1) return "🥇";
@@ -27,16 +27,14 @@ function RankRow({ entry, rank, isMe }) {
         : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900"
     }`}>
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm flex-shrink-0 ${
-        m
-          ? "bg-transparent text-2xl"
-          : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+        m ? "text-2xl bg-transparent" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
       }`}>
         {m || rank}
       </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-semibold text-gray-900 dark:text-white truncate">{entry.name}</span>
+          <span className="font-semibold text-gray-900 dark:text-white truncate">{entry.display_name}</span>
           {isMe && (
             <span className="text-xs bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full font-medium flex-shrink-0">
               Moi
@@ -44,7 +42,7 @@ function RankRow({ entry, rank, isMe }) {
           )}
         </div>
         <div className="text-xs text-gray-400 mt-0.5">
-          {entry.score} correctes / {entry.total} répondues
+          {entry.total_score} correctes · {entry.total_questions} répondues au total
         </div>
       </div>
 
@@ -62,54 +60,39 @@ function RankRow({ entry, rank, isMe }) {
 }
 
 export default function Leaderboard() {
-  const { userId } = useApp();
-  const [data, setData] = useState(null);
+  const { userName } = useApp();
+  const [all, setAll] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState("overall");
 
   const load = () => {
     setLoading(true);
-    setError(false);
+    setFailed(false);
     fetchLeaderboard()
-      .then((d) => { setData(d); setLoading(false); })
-      .catch(() => { setError(true); setLoading(false); });
+      .then((arr) => { setAll(arr); setLoading(false); })
+      .catch(() => { setFailed(true); setLoading(false); });
   };
 
   useEffect(() => { load(); }, []);
 
-  const getOverallRanking = () => {
-    if (!data) return [];
-    return Object.entries(data)
-      .map(([uid, d]) => ({
-        uid, name: d.name || "Anonyme",
-        score: d.total_score || 0,
-        total: d.total_questions || 0,
-        pct: d.total_questions > 0 ? Math.round((d.total_score / d.total_questions) * 100) : 0,
-      }))
-      .filter((e) => e.total > 0)
-      .sort((a, b) => b.pct - a.pct || b.score - a.score);
-  };
+  const availableUEs = KNOWN_UES.filter((ue) =>
+    all.some((u) => u.ues[ue] && u.ues[ue].total > 0)
+  );
 
-  const getUERanking = (ue) => {
-    if (!data) return [];
-    return Object.entries(data)
-      .filter(([, d]) => d.ues && d.ues[ue] && d.ues[ue].total > 0)
-      .map(([uid, d]) => ({
-        uid, name: d.name || "Anonyme",
-        score: d.ues[ue].score,
-        total: d.ues[ue].total,
-        pct: Math.round((d.ues[ue].score / d.ues[ue].total) * 100),
-      }))
-      .sort((a, b) => b.pct - a.pct || b.score - a.score);
-  };
+  const ranking = tab === "overall"
+    ? all
+    : all
+        .filter((u) => u.ues[tab] && u.ues[tab].total > 0)
+        .map((u) => ({
+          ...u,
+          total_score: u.ues[tab].score,
+          total_questions: u.ues[tab].total,
+          pct: Math.round((u.ues[tab].score / u.ues[tab].total) * 100),
+        }))
+        .sort((a, b) => b.pct - a.pct || b.total_score - a.total_score);
 
-  const availableUEs = data
-    ? KNOWN_UES.filter((ue) => Object.values(data).some((d) => d.ues && d.ues[ue] && d.ues[ue].total > 0))
-    : [];
-
-  const ranking = tab === "overall" ? getOverallRanking() : getUERanking(tab);
-  const myRank = ranking.findIndex((e) => e.uid === userId) + 1;
+  const myRank = ranking.findIndex((e) => e.username === userName) + 1;
 
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto page-enter">
@@ -149,10 +132,12 @@ export default function Leaderboard() {
           <button
             key={ue}
             onClick={() => setTab(ue)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border ${
-              tab === ue ? "text-white border-transparent" : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-blue-400"
-            }`}
             style={tab === ue ? { background: UE_COLORS[ue] || "#6366f1" } : {}}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border ${
+              tab === ue
+                ? "text-white border-transparent"
+                : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-blue-400"
+            }`}
           >
             {ue}
           </button>
@@ -165,10 +150,10 @@ export default function Leaderboard() {
           <div className="inline-block w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-3" />
           <div className="text-sm">Chargement du classement...</div>
         </div>
-      ) : error ? (
+      ) : failed ? (
         <div className="text-center py-16">
           <div className="text-gray-500 dark:text-gray-400 font-medium">Impossible de charger le classement.</div>
-          <div className="text-gray-400 text-sm mt-1">Vérifiez votre connexion ou les règles Firebase.</div>
+          <div className="text-gray-400 text-sm mt-1">Vérifiez les règles Firebase (voir les instructions).</div>
           <button onClick={load} className="mt-4 text-sm text-blue-500 hover:underline">Réessayer</button>
         </div>
       ) : ranking.length === 0 ? (
@@ -181,20 +166,16 @@ export default function Leaderboard() {
         <>
           <div className="space-y-3">
             {ranking.map((entry, i) => (
-              <RankRow key={entry.uid} entry={entry} rank={i + 1} isMe={entry.uid === userId} />
+              <RankRow key={entry.username} entry={entry} rank={i + 1} isMe={entry.username === userName} />
             ))}
           </div>
 
-          {myRank === 0 && (
-            <div className="mt-5 text-center text-sm text-gray-400 bg-gray-50 dark:bg-gray-800/50 rounded-xl py-3 px-4">
-              Vous n'apparaissez pas encore dans ce classement — faites un QCM pour y figurer !
-            </div>
-          )}
-          {myRank > 0 && (
-            <div className="mt-5 text-center text-sm text-blue-600 dark:text-blue-400 font-medium">
-              Votre rang : #{myRank} sur {ranking.length} étudiant{ranking.length > 1 ? "s" : ""}
-            </div>
-          )}
+          <div className="mt-5 text-center text-sm font-medium">
+            {myRank > 0
+              ? <span className="text-blue-600 dark:text-blue-400">Votre rang : #{myRank} sur {ranking.length} étudiant{ranking.length > 1 ? "s" : ""}</span>
+              : <span className="text-gray-400">Faites un QCM pour apparaître dans ce classement !</span>
+            }
+          </div>
         </>
       )}
     </div>

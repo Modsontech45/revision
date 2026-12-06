@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { updateLeaderboard } from "../lib/firebase";
+import { saveSessionToFirebase } from "../lib/firebase";
 
 const KEY = "mylearning_progress_v1";
 
@@ -15,9 +15,7 @@ function load() {
 function save(data) {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
-  } catch {
-    // quota exceeded — silent
-  }
+  } catch {}
 }
 
 /*
@@ -29,7 +27,7 @@ function save(data) {
   }
 */
 
-export function useProgress(userId, userName) {
+export function useProgress(userName) {
   const userNameRef = useRef(userName);
   useEffect(() => { userNameRef.current = userName; }, [userName]);
 
@@ -42,13 +40,34 @@ export function useProgress(userId, userName) {
     };
   });
 
+  // Called by AppContext after fetching Firebase data on login
+  const mergeFirebaseData = useCallback((fbSessions, fbWrongIds) => {
+    setProgress((prev) => {
+      const wrongSet = new Set(fbWrongIds);
+      // Merge: keep local sessions with details, add Firebase-only sessions
+      const localIds = new Set(prev.sessions.map((s) => s.id));
+      const fbOnly = fbSessions.filter((s) => !localIds.has(s.id));
+      const merged = [...prev.sessions, ...fbOnly]
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 300);
+      const next = { sessions: merged, favorites: prev.favorites, wrongIds: wrongSet };
+      save({ sessions: next.sessions, favorites: [...next.favorites], wrongIds: [...next.wrongIds] });
+      return next;
+    });
+  }, []);
+
   const saveSession = useCallback((session) => {
+    // Compute new wrongIds synchronously from current progress
+    // We capture them in the updater so they're correct
+    let wrongIdsArray = [];
+
     setProgress((prev) => {
       const wrongSet = new Set(prev.wrongIds);
       session.details.forEach(({ qid, correct }) => {
         if (!correct) wrongSet.add(qid);
         else wrongSet.delete(qid);
       });
+      wrongIdsArray = [...wrongSet];
       const next = {
         sessions: [{ ...session, id: Date.now() }, ...prev.sessions].slice(0, 200),
         favorites: prev.favorites,
@@ -58,14 +77,21 @@ export function useProgress(userId, userName) {
       return next;
     });
 
-    if (userId && userNameRef.current) {
-      updateLeaderboard(userId, userNameRef.current, {
-        ueCode: session.ue,
-        score: session.score,
-        total: session.total,
-      }).catch(() => {});
-    }
-  }, [userId]);
+    // Push to Firebase after state update (slight delay ensures wrongIdsArray is populated)
+    setTimeout(() => {
+      const uname = userNameRef.current;
+      if (uname) {
+        saveSessionToFirebase(uname, uname, {
+          ue: session.ue,
+          lecon: session.lecon,
+          mode: session.mode,
+          score: session.score,
+          total: session.total,
+          date: session.date,
+        }, wrongIdsArray).catch(() => {});
+      }
+    }, 0);
+  }, []);
 
   const toggleFavorite = useCallback((qid) => {
     setProgress((prev) => {
@@ -77,7 +103,6 @@ export function useProgress(userId, userName) {
     });
   }, []);
 
-  // Computed stats
   const getUEStats = useCallback(
     (ueId) => {
       const sessions = progress.sessions.filter((s) => s.ue === ueId);
@@ -106,5 +131,5 @@ export function useProgress(userId, userName) {
     };
   }, [progress.sessions]);
 
-  return { progress, saveSession, toggleFavorite, getUEStats, getOverallStats };
+  return { progress, saveSession, toggleFavorite, getUEStats, getOverallStats, mergeFirebaseData };
 }
